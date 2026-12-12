@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>تخته وایت‌برد نقاشی چهره</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- فونت فارسی وزیرمتن برای خوانایی و زیبایی کودکانه -->
+    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800;900&display=swap" rel="stylesheet">
+    <!-- آیکون‌های FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- کتابخانه Tone.js برای افکت‌های صوتی شاد بدون نیاز به فایل صوتی خارجی -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        body {
+            font-family: 'Vazirmatn', sans-serif;
+            background: linear-gradient(135deg, #e0f2fe 0%, #fef3c7 50%, #fce7f3 100%);
+            touch-action: manipulation;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* استایل دکمه‌های سه‌بعدی و حبابی مخصوص بازی کودکان */
+        .bubble-btn {
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.18), 0 8px 15px rgba(0, 0, 0, 0.1);
+        }
+        .bubble-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.18), 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        /* قاب تخته وایت‌برد */
+        .whiteboard-frame {
+            background: #ffffff;
+            border: 10px solid #38bdf8;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.05), 0 15px 35px rgba(14, 165, 233, 0.2);
+            position: relative;
+        }
+
+        /* جلوگیری از اسکرول هنگام نقاشی روی بوم */
+        #drawingCanvas {
+            touch-action: none;
+            cursor: crosshair;
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .color-swatch {
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .color-swatch.active {
+            transform: scale(1.25);
+            box-shadow: 0 0 0 3px #ffffff, 0 0 0 6px #0284c7;
+        }
+
+        /* انیمیشن ورود مودال */
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .modal-pop {
+            animation: popIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-2 sm:p-4">
+
+    <!-- هدر بازی با عنوان درخواستی و دکمه پنل معلم -->
+    <header class="w-full max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2 bg-white/90 backdrop-blur-md p-3 sm:p-4 rounded-3xl shadow-md border-2 border-sky-200 mb-3">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-400 to-orange-500 flex items-center justify-center text-white text-2xl shadow-md">
+                🎨
+            </div>
+            <div>
+                <h1 class="text-lg sm:text-2xl font-black text-sky-900 tracking-tight">
+                    گل پسرم چهره خودتو نقاشی کن! 🌟
+                </h1>
+                <div class="flex flex-wrap items-center gap-2 mt-0.5">
+                    <p class="text-xs sm:text-sm text-sky-600 font-semibold">
+                        با ماژیک‌های رنگی، چشم، ابرو، بینی، لب و موهای قشنگت رو بکش
+                    </p>
+                    <span class="bg-amber-100 text-amber-900 text-xs font-extrabold px-2.5 py-0.5 rounded-full border border-amber-300">
+                        طراح: خانم مبینا پورعلی
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- دکمه مشاهده نقاشی‌های ارسال‌شده (گالری معلم) -->
+        <button id="openGalleryBtn" class="bubble-btn bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-600 hover:to-indigo-700 text-white font-bold py-2.5 px-4 rounded-2xl text-sm sm:text-base flex items-center gap-2">
+            <i class="fa-solid fa-images"></i>
+            <span>نقاشی‌های دریافتی</span>
+        </button>
+    </header>
+
+    <!-- بخش اصلی: تخته وایت‌برد و ابزارهای نقاشی -->
+    <main class="w-full max-w-4xl mx-auto flex-1 flex flex-col md:flex-row gap-3 items-stretch justify-center">
+        
+        <!-- ستون ابزارها (رنگ‌ها و سایز قلم) -->
+        <aside class="bg-white/95 p-3 rounded-3xl shadow-lg border-2 border-sky-100 flex md:flex-col justify-between items-center gap-3 order-2 md:order-1">
+            
+            <!-- پالت رنگ‌های شاد ماژیک وایت‌برد -->
+            <div class="flex md:flex-col flex-wrap justify-center gap-2 sm:gap-2.5" id="colorPalette">
+                <button class="color-swatch active w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-900 border-2 border-slate-300" data-color="#0f172a" title="مشکی"></button>
+                <button class="color-swatch w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-red-500 border-2 border-white shadow" data-color="#ef4444" title="قرمز"></button>
+                <button class="color-swatch w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-blue-600 border-2 border-white shadow" data-color="#2563eb" title="آبی"></button>
+                <button class="color-swatch w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-emerald-500 border-2 border-white shadow" data-color="#10b981" title="سبز"></button>
+                <button class="color-swatch w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-amber-400 border-2 border-white shadow" data-color="#fbbf24" title="زرد"></button>
+                <button class="color-swatch w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-orange-500 border-2 border-white shadow" data-color="#f97316" title="نارنجی"></button>
+                <button class="color-swatch w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-amber-800 border-2 border-white shadow" data-color="#78350f" title="قهوه‌ای (مو)"></button>
+                <button class="color-swatch w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-pink-500 border-2 border-white shadow" data-color="#ec4899" title="صورتی"></button>
+                <button class="color-swatch w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-purple-600 border-2 border-white shadow" data-color="#9333ea" title="بنفش"></button>
+            </div>
+
+            <div class="h-px w-full bg-slate-200 hidden md:block"></div>
+
+            <!-- ابزار پاک‌کن و ضخامت قلم -->
+            <div class="flex md:flex-col items-center gap-2">
+                <button id="eraserBtn" class="bubble-btn bg-slate-100 hover:bg-slate-200 text-slate-700 p-2.5 rounded-2xl border-2 border-slate-300 flex items-center justify-center w-11 h-11" title="پاک‌کن تخته">
+                    <i class="fa-solid fa-eraser text-lg"></i>
+                </button>
+
+                <!-- تغییر ضخامت ماژیک -->
+                <div class="flex md:flex-col items-center gap-1.5 bg-sky-50 p-1.5 rounded-2xl border border-sky-200">
+                    <button class="brush-size-btn w-8 h-8 rounded-xl bg-sky-500 text-white flex items-center justify-center" data-size="4" title="قلم نازک">
+                        <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
+                    </button>
+                    <button class="brush-size-btn w-8 h-8 rounded-xl bg-white text-slate-700 flex items-center justify-center" data-size="8" title="قلم متوسط">
+                        <span class="w-3 h-3 rounded-full bg-current"></span>
+                    </button>
+                    <button class="brush-size-btn w-8 h-8 rounded-xl bg-white text-slate-700 flex items-center justify-center" data-size="15" title="قلم ضخیم">
+                        <span class="w-4 h-4 rounded-full bg-current"></span>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- قاب اصلی تخته وایت‌برد -->
+        <div class="flex-1 flex flex-col items-center justify-center order-1 md:order-2 gap-2.5">
+            <!-- کادر وارد کردن نام دانش‌آموز -->
+            <div class="w-full max-w-[460px] bg-white/95 px-4 py-2.5 rounded-2xl shadow-md border-2 border-sky-200 flex items-center gap-2.5">
+                <label for="mainStudentNameInput" class="text-sm sm:text-base font-black text-sky-900 whitespace-nowrap flex items-center gap-1.5">
+                    <i class="fa-solid fa-user-pen text-sky-500"></i>
+                    <span>نام گل پسر:</span>
+                </label>
+                <input type="text" id="mainStudentNameInput" placeholder="اسمت رو اینجا بنویس..." 
+                       class="w-full text-sm sm:text-base font-bold text-slate-800 bg-sky-50/80 px-3 py-1.5 rounded-xl border border-sky-200 focus:border-sky-500 focus:bg-white focus:outline-none transition">
+            </div>
+
+            <div id="canvasWrapper" class="whiteboard-frame w-full max-w-[460px] aspect-[3/4] rounded-[2rem] overflow-hidden relative">
+                <!-- بوم نقاشی -->
+                <canvas id="drawingCanvas"></canvas>
+                
+                <!-- نشانگر کوچک وایت‌برد در پایین تخته -->
+                <div class="absolute bottom-2 left-3 pointer-events-none opacity-75 flex items-center gap-1.5 text-xs font-bold text-sky-800 bg-white/80 px-2 py-0.5 rounded-lg">
+                    <i class="fa-solid fa-pen-nib"></i>
+                    <span>طراح: خانم مبینا پورعلی</span>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- نوار دکمه‌های عملیاتی پایین صفحه (خارج از بوم طبق استاندارد بازی‌ها) -->
+    <footer class="w-full max-w-4xl mx-auto mt-3 bg-white/90 backdrop-blur-md p-3 rounded-3xl shadow-md border-2 border-sky-200 flex flex-wrap items-center justify-center gap-3">
+        <button id="undoBtn" class="bubble-btn bg-amber-400 hover:bg-amber-500 text-amber-950 font-extrabold py-3 px-5 rounded-2xl flex items-center gap-2 text-sm sm:text-base">
+            <i class="fa-solid fa-rotate-right"></i>
+            <span>برگشت (Undo)</span>
+        </button>
+
+        <button id="clearBtn" class="bubble-btn bg-rose-500 hover:bg-rose-600 text-white font-extrabold py-3 px-5 rounded-2xl flex items-center gap-2 text-sm sm:text-base">
+            <i class="fa-solid fa-trash-can"></i>
+            <span>پاک کردن کل تخته</span>
+        </button>
+
+        <button id="openSendModalBtn" class="bubble-btn bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black py-3 px-7 rounded-2xl flex items-center gap-2 text-base sm:text-lg shadow-emerald-200">
+            <i class="fa-solid fa-paper-plane"></i>
+            <span>تمام شد! ارسال برای خانم مبینا پورعلی</span>
+        </button>
+    </footer>
+
+    <!-- مودال ارسال نقاشی (ثبت نام دانش‌آموز و ارسال / اشتراک‌گذاری مستقیم) -->
+    <div id="sendModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="modal-pop bg-white rounded-[2rem] max-w-md w-full p-6 shadow-2xl border-4 border-emerald-400 text-center">
+            <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center text-3xl mx-auto mb-3">
+                🎉
+            </div>
+            <h2 class="text-2xl font-black text-slate-800 mb-1">آفرین گل پسر! چقدر زیبا شد!</h2>
+            <p class="text-sm text-slate-600 mb-4">اسمت رو بنویس تا نقاشیت برای معلم ارسال بشه:</p>
+
+            <input type="text" id="studentNameInput" placeholder="مثلاً: امیرعلی رضایی" 
+                   class="w-full text-center text-lg font-bold p-3.5 rounded-2xl border-2 border-sky-300 focus:border-emerald-500 focus:outline-none bg-sky-50 mb-4">
+
+            <!-- پیش‌نمایش کوچک تصویر نهایی -->
+            <div class="w-36 h-48 mx-auto mb-4 rounded-2xl border-2 border-slate-200 overflow-hidden shadow-inner bg-white">
+                <img id="previewImage" src="" alt="پیش‌نمایش نقاشی" class="w-full h-full object-contain">
+            </div>
+
+            <div class="flex flex-col gap-2.5">
+                <button id="confirmSubmitBtn" class="bubble-btn w-full bg-emerald-500 hover:bg-emerald-600 text-white font-black py-3.5 rounded-2xl text-lg flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-check-circle"></i>
+                    <span>ثبت و ارسال به تابلوی معلم</span>
+                </button>
+
+                <!-- دکمه اشتراک‌گذاری مستقیم در پیام‌رسان‌ها (شاد، ایتا، واتساپ و...) -->
+                <button id="shareNativeBtn" class="bubble-btn w-full bg-sky-500 hover:bg-sky-600 text-white font-bold py-3 rounded-2xl text-sm flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-share-nodes"></i>
+                    <span>ارسال مستقیم تصویر در پیام‌رسان (شاد / واتساپ)</span>
+                </button>
+
+                <button id="closeSendModalBtn" class="mt-1 text-slate-500 hover:text-slate-700 font-bold text-sm py-2">
+                    برگشت و ادامه نقاشی
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- مودال گالری معلم (مشاهده و دانلود نقاشی‌های دریافتی بچه‌ها) -->
+    <div id="galleryModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="modal-pop bg-white rounded-[2rem] max-w-3xl w-full max-h-[88vh] flex flex-col p-5 sm:p-6 shadow-2xl border-4 border-purple-400">
+            <div class="flex items-center justify-between border-b-2 border-slate-100 pb-3 mb-4">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">🖼️</span>
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-black text-purple-950">نقاشی‌های ارسال‌شده بچه‌ها</h2>
+                        <p class="text-xs font-bold text-purple-600">طراح: خانم مبینا پورعلی (دریافت آنلاین نقاشی‌ها)</p>
+                    </div>
+                </div>
+                <button id="closeGalleryBtn" class="w-10 h-10 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 flex items-center justify-center font-bold text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div id="galleryGrid" class="flex-1 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 p-1">
+                <!-- کارت‌های نقاشی اینجا قرار می‌گیرند -->
+            </div>
+
+            <div id="emptyGalleryMsg" class="py-12 text-center text-slate-400">
+                <i class="fa-regular fa-face-smile-beam text-5xl mb-3 text-purple-300"></i>
+                <p class="font-bold text-lg text-slate-600">هنوز نقاشی ارسال نشده است!</p>
+                <p class="text-sm mt-1">وقتی بچه‌ها دکمه «تمام شد! ارسال برای معلم» را بزنند، نقاشی‌هایشان اینجا نمایش داده می‌شود.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- کادر پیام وضعیت (جایگزین alert) -->
+    <div id="toastMessage" class="fixed top-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-6 py-3 rounded-2xl shadow-xl font-bold text-sm sm:text-base hidden items-center gap-2 z-50 transition-all">
+        <span id="toastIcon">✅</span>
+        <span id="toastText">پیام</span>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        /**
+         * بازی تخته وایت‌برد نقاشی چهره - نسخه آنلاین
+         * طراح: خانم مبینا پورعلی
+         */
+
+        const canvas = document.getElementById('drawingCanvas');
+        const ctx = canvas.getContext('2d');
+        const canvasWrapper = document.getElementById('canvasWrapper');
+
+        // وضعیت ابزار نقاشی
+        let isDrawing = false;
+        let currentColor = '#0f172a';
+        let currentSize = 4;
+        let isEraser = false;
+
+        // تاریخچه ضربات قلم برای دکمه Undo و تغییر سایز ریسپانسیو
+        let strokes = [];
+        let currentStroke = null;
+
+        // لیست نقاشی‌های ارسال شده (همگام‌سازی شده به صورت آنلاین)
+        let submissions = [];
+
+        // راه‌اندازی ارتباط آنلاین برای ذخیره و دریافت نقاشی‌ها بین دستگاه‌ها
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'mobina-pourali-whiteboard';
+
+        async function initCloudSync() {
+            try {
+                if (typeof __firebase_config === 'undefined') return;
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // احراز هویت قبل از دریافت یا ارسال داده‌ها
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    currentUser = user;
+                    if (user) {
+                        listenToSubmissions();
+                    }
+                });
+            } catch (err) {
+                console.error("Cloud sync setup error:", err);
+            }
+        }
+
+        function listenToSubmissions() {
+            if (!db || !currentUser) return;
+            const submissionsRef = collection(db, 'artifacts', appId, 'public', 'data', 'face_drawings');
+            
+            onSnapshot(submissionsRef, (snapshot) => {
+                const loaded = [];
+                snapshot.forEach((docSnap) => {
+                    loaded.push({
+                        docId: docSnap.id,
+                        ...docSnap.data()
+                    });
+                });
+                // مرتب‌سازی در حافظه بر اساس جدیدترین نقاشی
+                loaded.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                submissions = loaded;
+                updateGalleryUI();
+            }, (error) => {
+                console.error("Error listening to submissions:", error);
+            });
+        }
+
+        // راه‌اندازی افکت‌های صوتی ساده با Tone.js
+        let synth = null;
+        function playSound(type) {
+            try {
+                if (!synth && typeof Tone !== 'undefined') {
+                    synth = new Tone.Synth().toDestination();
+                }
+                if (!synth) return;
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                if (type === 'pop') synth.triggerAttackRelease("C5", "32n");
+                if (type === 'undo') synth.triggerAttackRelease("A4", "32n");
+                if (type === 'clear') synth.triggerAttackRelease("E4", "16n");
+                if (type === 'success') {
+                    synth.triggerAttackRelease("C5", "16n");
+                    setTimeout(() => synth.triggerAttackRelease("E5", "16n"), 100);
+                    setTimeout(() => synth.triggerAttackRelease("G5", "8n"), 200);
+                }
+            } catch (e) {
+                // نادیده گرفتن خطای صدا در صورت محدودیت مرورگر
+            }
+        }
+
+        // نمایش پیام کوتاه (Toast)
+        function showToast(text, icon = '✨') {
+            const toast = document.getElementById('toastMessage');
+            document.getElementById('toastText').textContent = text;
+            document.getElementById('toastIcon').textContent = icon;
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+            setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex');
+            }, 3000);
+        }
+
+        /**
+         * ترسیم طرح پایه دقیقاً مطابق تصویر کاربر روی بوم
+         * شامل: متن بالای کادر، قاب مشکی، سر بدون مو، دو گوش بزرگ و بامزه، گردن و شانه‌ها
+         */
+        function drawBaseTemplate(targetCtx, w, h) {
+            // پس‌زمینه سفید تخته وایت‌برد
+            targetCtx.fillStyle = '#ffffff';
+            targetCtx.fillRect(0, 0, w, h);
+
+            targetCtx.save();
+
+            // 1. متن بالای قاب
+            const fontSize = Math.max(14, Math.floor(w * 0.048));
+            targetCtx.font = `900 ${fontSize}px Vazirmatn, Tahoma, sans-serif`;
+            targetCtx.fillStyle = '#0f172a';
+            targetCtx.textAlign = 'center';
+            targetCtx.textBaseline = 'middle';
+            targetCtx.fillText('گل پسرم چهره خودتو نقاشی کن ؟', w * 0.5, h * 0.055);
+
+            // 2. کادر دور نقاشی (مشابه تصویر اصلی)
+            const frameLeft = w * 0.05;
+            const frameTop = h * 0.10;
+            const frameRight = w * 0.95;
+            const frameBottom = h * 0.96;
+
+            targetCtx.strokeStyle = '#111827';
+            targetCtx.lineWidth = Math.max(2.5, w * 0.008);
+            targetCtx.lineCap = 'round';
+            targetCtx.lineJoin = 'round';
+
+            targetCtx.beginPath();
+            targetCtx.moveTo(frameLeft, frameTop);
+            targetCtx.lineTo(frameRight, frameTop);
+            targetCtx.lineTo(frameRight, frameBottom);
+            targetCtx.lineTo(frameLeft + w * 0.25, frameBottom);
+            targetCtx.stroke();
+
+            // 3. ترسیم دقیق چهره ناقص (سر باز از بالا، گوش‌ها، چانه، گردن و شانه‌ها)
+            const lineThickness = Math.max(3, w * 0.011);
+            targetCtx.lineWidth = lineThickness;
+            targetCtx.strokeStyle = '#000000';
+
+            // مسیر پیوسته شقیقه چپ -> گوش چپ -> چانه -> گوش راست -> شقیقه راست
+            targetCtx.beginPath();
+            // شروع از بالای گوش چپ (جایی که موها باید کشیده شوند)
+            targetCtx.moveTo(w * 0.21, h * 0.36);
+            targetCtx.lineTo(w * 0.21, h * 0.44);
+
+            // گوش چپ (قوس بیرونی)
+            targetCtx.bezierCurveTo(
+                w * 0.04, h * 0.41,
+                w * 0.03, h * 0.62,
+                w * 0.21, h * 0.59
+            );
+
+            // گونه چپ، چانه و گونه راست
+            targetCtx.bezierCurveTo(
+                w * 0.23, h * 0.72,
+                w * 0.77, h * 0.72,
+                w * 0.79, h * 0.59
+            );
+
+            // گوش راست (قوس بیرونی)
+            targetCtx.bezierCurveTo(
+                w * 0.97, h * 0.62,
+                w * 0.96, h * 0.41,
+                w * 0.79, h * 0.44
+            );
+
+            // شقیقه راست
+            targetCtx.lineTo(w * 0.79, h * 0.36);
+            targetCtx.stroke();
+
+            // جزئیات داخل گوش چپ
+            targetCtx.lineWidth = lineThickness * 0.75;
+            targetCtx.beginPath();
+            targetCtx.bezierCurveTo(
+                w * 0.17, h * 0.46,
+                w * 0.08, h * 0.46,
+                w * 0.09, h * 0.53
+            );
+            targetCtx.bezierCurveTo(
+                w * 0.10, h * 0.58,
+                w * 0.16, h * 0.57,
+                w * 0.17, h * 0.54
+            );
+            targetCtx.bezierCurveTo(
+                w * 0.14, h * 0.53,
+                w * 0.14, h * 0.49,
+                w * 0.17, h * 0.48
+            );
+            targetCtx.stroke();
+
+            // جزئیات داخل گوش راست
+            targetCtx.beginPath();
+            targetCtx.bezierCurveTo(
+                w * 0.83, h * 0.46,
+                w * 0.92, h * 0.46,
+                w * 0.91, h * 0.53
+            );
+            targetCtx.bezierCurveTo(
+                w * 0.90, h * 0.58,
+                w * 0.84, h * 0.57,
+                w * 0.83, h * 0.54
+            );
+            targetCtx.bezierCurveTo(
+                w * 0.86, h * 0.53,
+                w * 0.86, h * 0.49,
+                w * 0.83, h * 0.48
+            );
+            targetCtx.stroke();
+
+            // گردن و شانه‌ها
+            targetCtx.lineWidth = lineThickness;
+            // سمت چپ گردن و شانه چپ
+            targetCtx.beginPath();
+            targetCtx.moveTo(w * 0.41, h * 0.685);
+            targetCtx.quadraticCurveTo(w * 0.415, h * 0.75, w * 0.39, h * 0.78);
+            targetCtx.quadraticCurveTo(w * 0.24, h * 0.82, w * 0.15, h * 0.91);
+            targetCtx.stroke();
+
+            // سمت راست گردن و شانه راست
+            targetCtx.beginPath();
+            targetCtx.moveTo(w * 0.59, h * 0.685);
+            targetCtx.quadraticCurveTo(w * 0.585, h * 0.75, w * 0.61, h * 0.78);
+            targetCtx.quadraticCurveTo(w * 0.76, h * 0.82, w * 0.85, h * 0.91);
+            targetCtx.stroke();
+
+            // 4. امضای طراح در پایین تصویر خروجی
+            const sigFontSize = Math.max(11, Math.floor(w * 0.028));
+            targetCtx.font = `700 ${sigFontSize}px Vazirmatn, Tahoma, sans-serif`;
+            targetCtx.fillStyle = '#64748b';
+            targetCtx.textAlign = 'left';
+            targetCtx.fillText('طراح: خانم مبینا پورعلی', frameLeft + 6, frameBottom - 8);
+
+            targetCtx.restore();
+        }
+
+        /**
+         * بازسازی کل بوم (طرح پایه + تمام ضربات قلم کودک)
+         */
+        function redrawAll(targetCtx = ctx, w = canvas.width, h = canvas.height) {
+            drawBaseTemplate(targetCtx, w, h);
+
+            targetCtx.lineCap = 'round';
+            targetCtx.lineJoin = 'round';
+
+            for (const stroke of strokes) {
+                if (stroke.points.length === 0) continue;
+
+                targetCtx.beginPath();
+                targetCtx.strokeStyle = stroke.isEraser ? '#ffffff' : stroke.color;
+                // مقیاس‌دهی ضخامت قلم متناسب با عرض بوم
+                targetCtx.lineWidth = (stroke.size / 400) * w;
+
+                const first = stroke.points[0];
+                targetCtx.moveTo(first.x * w, first.y * h);
+
+                if (stroke.points.length === 1) {
+                    targetCtx.lineTo(first.x * w + 0.1, first.y * h + 0.1);
+                } else {
+                    for (let i = 1; i < stroke.points.length; i++) {
+                        targetCtx.lineTo(stroke.points[i].x * w, stroke.points[i].y * h);
+                    }
+                }
+                targetCtx.stroke();
+            }
+        }
+
+        /**
+         * تنظیم اندازه بوم به صورت ریسپانسیو بر اساس کانتینر
+         */
+        function resizeCanvas() {
+            const rect = canvasWrapper.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            redrawAll();
+        }
+
+        // دریافت مختصات نسبی (0 تا 1) از رویداد ماوس یا لمس
+        function getNormalizedPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            let clientX, clientY;
+
+            if (e.touches && e.touches.length > 0) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            } else {
+                clientX = e.clientX;
+                clientY = e.clientY;
+            }
+
+            return {
+                x: (clientX - rect.left) / rect.width,
+                y: (clientY - rect.top) / rect.height
+            };
+        }
+
+        // شروع نقاشی
+        function startDraw(e) {
+            if (e.cancelable) e.preventDefault();
+            isDrawing = true;
+            const pos = getNormalizedPos(e);
+            currentStroke = {
+                points: [pos],
+                color: currentColor,
+                size: isEraser ? currentSize * 2.5 : currentSize,
+                isEraser: isEraser
+            };
+            strokes.push(currentStroke);
+            redrawAll();
+        }
+
+        // ادامه نقاشی
+        function moveDraw(e) {
+            if (!isDrawing || !currentStroke) return;
+            if (e.cancelable) e.preventDefault();
+            const pos = getNormalizedPos(e);
+            currentStroke.points.push(pos);
+
+            // رسم سریع آخرین خط برای نرمی کامل روی موبایل
+            const pts = currentStroke.points;
+            if (pts.length >= 2) {
+                const p1 = pts[pts.length - 2];
+                const p2 = pts[pts.length - 1];
+                ctx.beginPath();
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.strokeStyle = currentStroke.isEraser ? '#ffffff' : currentStroke.color;
+                ctx.lineWidth = (currentStroke.size / 400) * canvas.width;
+                ctx.moveTo(p1.x * canvas.width, p1.y * canvas.height);
+                ctx.lineTo(p2.x * canvas.width, p2.y * canvas.height);
+                ctx.stroke();
+            }
+        }
+
+        // پایان نقاشی
+        function endDraw(e) {
+            if (!isDrawing) return;
+            isDrawing = false;
+            currentStroke = null;
+            // بازترسیم کامل برای اطمینان از عدم پاک شدن خطوط مشکی چهره توسط پاک‌کن
+            redrawAll();
+        }
+
+        // رویدادهای ماوس و تاچ روی بوم
+        canvas.addEventListener('mousedown', startDraw);
+        canvas.addEventListener('mousemove', moveDraw);
+        window.addEventListener('mouseup', endDraw);
+
+        canvas.addEventListener('touchstart', startDraw, { passive: false });
+        canvas.addEventListener('touchmove', moveDraw, { passive: false });
+        window.addEventListener('touchend', endDraw);
+
+        // انتخاب رنگ ماژیک
+        const colorSwatches = document.querySelectorAll('.color-swatch');
+        const eraserBtn = document.getElementById('eraserBtn');
+
+        colorSwatches.forEach(btn => {
+            btn.addEventListener('click', () => {
+                playSound('pop');
+                isEraser = false;
+                currentColor = btn.dataset.color;
+                colorSwatches.forEach(s => s.classList.remove('active'));
+                btn.classList.add('active');
+                eraserBtn.classList.remove('bg-sky-200', 'border-sky-500', 'text-sky-900');
+                eraserBtn.classList.add('bg-slate-100', 'border-slate-300', 'text-slate-700');
+            });
+        });
+
+        // انتخاب پاک‌کن
+        eraserBtn.addEventListener('click', () => {
+            playSound('pop');
+            isEraser = true;
+            colorSwatches.forEach(s => s.classList.remove('active'));
+            eraserBtn.classList.remove('bg-slate-100', 'border-slate-300', 'text-slate-700');
+            eraserBtn.classList.add('bg-sky-200', 'border-sky-500', 'text-sky-900');
+            showToast('حالت پاک‌کن فعال شد (طرح چهره پاک نمی‌شود)', '🧽');
+        });
+
+        // تغییر ضخامت قلم
+        const brushBtns = document.querySelectorAll('.brush-size-btn');
+        brushBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                playSound('pop');
+                currentSize = parseInt(btn.dataset.size, 10);
+                brushBtns.forEach(b => {
+                    b.classList.remove('bg-sky-500', 'text-white');
+                    b.classList.add('bg-white', 'text-slate-700');
+                });
+                btn.classList.remove('bg-white', 'text-slate-700');
+                btn.classList.add('bg-sky-500', 'text-white');
+            });
+        });
+
+        // دکمه برگشت (Undo)
+        document.getElementById('undoBtn').addEventListener('click', () => {
+            if (strokes.length > 0) {
+                playSound('undo');
+                strokes.pop();
+                redrawAll();
+            } else {
+                showToast('چیزی برای برگشت وجود ندارد!', '💡');
+            }
+        });
+
+        // دکمه پاک کردن کل تخته
+        document.getElementById('clearBtn').addEventListener('click', () => {
+            if (strokes.length > 0) {
+                playSound('clear');
+                strokes = [];
+                redrawAll();
+                showToast('تخته وایت‌برد تمیز شد!', '✨');
+            }
+        });
+
+        // تولید تصویر با کیفیت بالا برای خروجی و ارسال
+        function generateHighResImage() {
+            const exportCanvas = document.createElement('canvas');
+            exportCanvas.width = 750;
+            exportCanvas.height = 1000;
+            const exportCtx = exportCanvas.getContext('2d');
+            redrawAll(exportCtx, 750, 1000);
+            return exportCanvas.toDataURL('image/png');
+        }
+
+        // مدیریت مودال ارسال نقاشی
+        const sendModal = document.getElementById('sendModal');
+        const previewImage = document.getElementById('previewImage');
+        const studentNameInput = document.getElementById('studentNameInput');
+        const mainStudentNameInput = document.getElementById('mainStudentNameInput');
+
+        // همگام‌سازی کادر نام بالای تخته با کادر داخل پنجره ارسال
+        mainStudentNameInput.addEventListener('input', () => {
+            studentNameInput.value = mainStudentNameInput.value;
+        });
+        studentNameInput.addEventListener('input', () => {
+            mainStudentNameInput.value = studentNameInput.value;
+        });
+
+        document.getElementById('openSendModalBtn').addEventListener('click', () => {
+            if (strokes.length === 0) {
+                showToast('گل پسر اول چهره قشنگت رو نقاشی کن بعد بفرست!', '🎨');
+                return;
+            }
+            playSound('pop');
+            studentNameInput.value = mainStudentNameInput.value.trim();
+            previewImage.src = generateHighResImage();
+            sendModal.classList.remove('hidden');
+            sendModal.classList.add('flex');
+        });
+
+        document.getElementById('closeSendModalBtn').addEventListener('click', () => {
+            sendModal.classList.add('hidden');
+            sendModal.classList.remove('flex');
+        });
+
+        // ثبت نقاشی در گالری آنلاین معلم
+        document.getElementById('confirmSubmitBtn').addEventListener('click', async () => {
+            const name = studentNameInput.value.trim() || mainStudentNameInput.value.trim() || 'دانش‌آموز هنرمند';
+            const dataUrl = previewImage.src;
+            const timeStr = new Date().toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
+            const submitBtn = document.getElementById('confirmSubmitBtn');
+
+            submitBtn.disabled = true;
+            submitBtn.classList.add('opacity-70');
+
+            const newEntry = {
+                id: Date.now(),
+                createdAt: Date.now(),
+                name: name,
+                image: dataUrl,
+                time: timeStr
+            };
+
+            try {
+                if (db && currentUser) {
+                    const submissionsRef = collection(db, 'artifacts', appId, 'public', 'data', 'face_drawings');
+                    await addDoc(submissionsRef, newEntry);
+                } else {
+                    submissions.unshift(newEntry);
+                    updateGalleryUI();
+                }
+
+                playSound('success');
+                sendModal.classList.add('hidden');
+                sendModal.classList.remove('flex');
+                studentNameInput.value = '';
+                mainStudentNameInput.value = '';
+
+                // پاک کردن بوم برای نفر بعدی
+                strokes = [];
+                redrawAll();
+
+                showToast(`آفرین ${name}! نقاشیت برای خانم مبینا پورعلی ارسال شد`, '🌟');
+            } catch (error) {
+                console.error("Submit error:", error);
+                submissions.unshift(newEntry);
+                updateGalleryUI();
+                sendModal.classList.add('hidden');
+                sendModal.classList.remove('flex');
+                showToast(`آفرین ${name}! نقاشیت ثبت شد`, '🌟');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.classList.remove('opacity-70');
+            }
+        });
+
+        // اشتراک‌گذاری مستقیم تصویر (برای ارسال در شاد، ایتا، واتساپ و...)
+        document.getElementById('shareNativeBtn').addEventListener('click', async () => {
+            const name = studentNameInput.value.trim() || 'دانش‌آموز';
+            const dataUrl = previewImage.src;
+
+            try {
+                const res = await fetch(dataUrl);
+                const blob = await res.blob();
+                const file = new File([blob], `نقاشی-چهره-${name}.png`, { type: 'image/png' });
+
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({
+                        title: 'نقاشی چهره من',
+                        text: `سلام معلم عزیز! این نقاشی چهره من (${name}) هست 🎨`,
+                        files: [file]
+                    });
+                } else {
+                    // اگر مرورگر اشتراک‌گذاری فایل را پشتیبانی نکرد، تصویر را دانلود کند تا به راحتی ارسال شود
+                    downloadImage(dataUrl, `نقاشی-${name}.png`);
+                    showToast('تصویر ذخیره شد! حالا می‌تونی در پیام‌رسان بفرستی', '📥');
+                }
+            } catch (err) {
+                downloadImage(dataUrl, `نقاشی-${name}.png`);
+            }
+        });
+
+        function downloadImage(dataUrl, filename) {
+            const link = document.createElement('a');
+            link.href = dataUrl;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // مدیریت گالری نقاشی‌های دریافتی (پنل معلم)
+        const galleryModal = document.getElementById('galleryModal');
+        const galleryGrid = document.getElementById('galleryGrid');
+        const emptyGalleryMsg = document.getElementById('emptyGalleryMsg');
+
+        function updateGalleryUI() {
+            if (submissions.length === 0) {
+                galleryGrid.classList.add('hidden');
+                emptyGalleryMsg.classList.remove('hidden');
+                return;
+            }
+
+            emptyGalleryMsg.classList.add('hidden');
+            galleryGrid.classList.remove('hidden');
+            galleryGrid.innerHTML = '';
+
+            submissions.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'bg-slate-50 rounded-2xl p-3 border-2 border-purple-100 flex flex-col items-center shadow-sm';
+                card.innerHTML = `
+                    <div class="w-full aspect-[3/4] bg-white rounded-xl overflow-hidden border border-slate-200 mb-2">
+                        <img src="${item.image}" alt="${item.name}" class="w-full h-full object-contain">
+                    </div>
+                    <div class="w-full flex items-center justify-between px-1 mb-2">
+                        <span class="font-black text-slate-800 text-sm truncate">${item.name}</span>
+                        <span class="text-xs text-slate-400">${item.time}</span>
+                    </div>
+                    <button class="download-card-btn w-full bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold py-2 rounded-xl flex items-center justify-center gap-1.5 transition">
+                        <i class="fa-solid fa-download"></i>
+                        <span>ذخیره تصویر</span>
+                    </button>
+                `;
+
+                card.querySelector('.download-card-btn').addEventListener('click', () => {
+                    downloadImage(item.image, `نقاشی-${item.name}.png`);
+                    showToast(`نقاشی ${item.name} دانلود شد`, '📥');
+                });
+
+                galleryGrid.appendChild(card);
+            });
+        }
+
+        document.getElementById('openGalleryBtn').addEventListener('click', () => {
+            playSound('pop');
+            updateGalleryUI();
+            galleryModal.classList.remove('hidden');
+            galleryModal.classList.add('flex');
+        });
+
+        document.getElementById('closeGalleryBtn').addEventListener('click', () => {
+            galleryModal.classList.add('hidden');
+            galleryModal.classList.remove('flex');
+        });
+
+        // راه‌اندازی اولیه هنگام بارگذاری صفحه
+        window.addEventListener('resize', resizeCanvas);
+        window.onload = function () {
+            resizeCanvas();
+            initCloudSync();
+        };
+    </script>
+</body>
+</html>
